@@ -1,0 +1,623 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "dsh-acp-agentarts-runtime 架构",
+    "locale": "zh-CN",
+    "output": ".archify/architecture-dsh-acp-agentarts-runtime-20261130-095500/dsh-acp-agentarts-runtime.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "git@github.com:wangjun-hw/dsh-acp-agentarts-runtime.git",
+      "provider": "github",
+      "link_mode": "local-only",
+      "revision": "522c94ae5a55fa442709a87323c6bdb31ffa9e5b"
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "client",
+      "type": "external",
+      "label": "AgentArts 客户端 / 平台",
+      "sublabel": "POST /invocations · SSE",
+      "tag": "调用方",
+      "sources": [
+        {
+          "path": "src/server.js",
+          "line": 4,
+          "end_line": 7
+        }
+      ],
+      "pos": [
+        40,
+        320
+      ],
+      "size": [
+        160,
+        66
+      ]
+    },
+    {
+      "id": "app",
+      "type": "backend",
+      "label": "AgentArtsRuntimeApp",
+      "sublabel": "HTTP 接线 · /ping",
+      "sources": [
+        {
+          "path": "src/server.js",
+          "line": 58,
+          "end_line": 78
+        },
+        {
+          "path": "src/server.js",
+          "line": 117,
+          "end_line": 131
+        }
+      ],
+      "pos": [
+        260,
+        320
+      ],
+      "size": [
+        170,
+        66
+      ]
+    },
+    {
+      "id": "agent",
+      "type": "backend",
+      "label": "DshAcpAgent",
+      "sublabel": "plan · prepare · 反向请求路由",
+      "sources": [
+        {
+          "path": "src/agent.js",
+          "line": 451,
+          "end_line": 563
+        },
+        {
+          "path": "src/agent.js",
+          "line": 782,
+          "end_line": 817
+        }
+      ],
+      "pos": [
+        480,
+        320
+      ],
+      "size": [
+        170,
+        66
+      ]
+    },
+    {
+      "id": "sessions",
+      "type": "backend",
+      "label": "SessionRegistry",
+      "sublabel": "复用 / resume / 排队 / TTL",
+      "sources": [
+        {
+          "path": "src/sessions.js",
+          "line": 149,
+          "end_line": 260
+        },
+        {
+          "path": "src/sessions.js",
+          "line": 315,
+          "end_line": 345
+        },
+        {
+          "path": "src/sessions.js",
+          "line": 444,
+          "end_line": 465
+        }
+      ],
+      "pos": [
+        700,
+        320
+      ],
+      "size": [
+        170,
+        66
+      ]
+    },
+    {
+      "id": "run",
+      "type": "backend",
+      "label": "PromptRun",
+      "sublabel": "事件流 · token 对齐 · 审批",
+      "sources": [
+        {
+          "path": "src/run.js",
+          "line": 340,
+          "end_line": 457
+        },
+        {
+          "path": "src/run.js",
+          "line": 269,
+          "end_line": 326
+        }
+      ],
+      "pos": [
+        700,
+        520
+      ],
+      "size": [
+        150,
+        70
+      ]
+    },
+    {
+      "id": "acp",
+      "type": "backend",
+      "label": "AcpClient",
+      "sublabel": "stdio NDJSON JSON-RPC",
+      "sources": [
+        {
+          "path": "src/acp-client.js",
+          "line": 105,
+          "end_line": 157
+        },
+        {
+          "path": "src/acp-client.js",
+          "line": 164,
+          "end_line": 178
+        }
+      ],
+      "pos": [
+        920,
+        320
+      ],
+      "size": [
+        150,
+        66
+      ]
+    },
+    {
+      "id": "broker",
+      "type": "security",
+      "label": "PermissionBroker",
+      "sublabel": "policy / hook / HTTP 回调",
+      "sources": [
+        {
+          "path": "src/permission-broker.js",
+          "line": 138,
+          "end_line": 161
+        },
+        {
+          "path": "src/permission-broker.js",
+          "line": 203,
+          "end_line": 240
+        }
+      ],
+      "pos": [
+        300,
+        520
+      ],
+      "size": [
+        150,
+        66
+      ]
+    },
+    {
+      "id": "gateway",
+      "type": "cloud",
+      "label": "Gateway MCP Resolver",
+      "sublabel": "target → mcpServers",
+      "tag": "HTTP / SSE bridge",
+      "sources": [
+        {
+          "path": "src/gateway-mcp.js",
+          "line": 1007,
+          "end_line": 1040
+        },
+        {
+          "path": "src/gateway-mcp.js",
+          "line": 1100,
+          "end_line": 1213
+        }
+      ],
+      "pos": [
+        480,
+        180
+      ],
+      "size": [
+        190,
+        70
+      ]
+    },
+    {
+      "id": "controlPlane",
+      "type": "cloud",
+      "label": "AgentArts 控制面",
+      "sublabel": "GatewayClient · target 详情",
+      "sources": [
+        {
+          "path": "src/gateway-mcp.js",
+          "line": 1056,
+          "end_line": 1063
+        }
+      ],
+      "pos": [
+        480,
+        40
+      ],
+      "size": [
+        190,
+        66
+      ]
+    },
+    {
+      "id": "gatewayMcp",
+      "type": "cloud",
+      "label": "AgentArts 网关 MCP",
+      "sublabel": "Streamable HTTP / SSE target",
+      "sources": [
+        {
+          "path": "src/gateway-mcp.js",
+          "line": 1146,
+          "end_line": 1191
+        }
+      ],
+      "pos": [
+        1560,
+        700
+      ],
+      "size": [
+        190,
+        70
+      ]
+    },
+    {
+      "id": "approval",
+      "type": "external",
+      "label": "审批服务",
+      "sublabel": "HTTP callback",
+      "tag": "HITL",
+      "sources": [
+        {
+          "path": "src/permission-broker.js",
+          "line": 203,
+          "end_line": 240
+        }
+      ],
+      "pos": [
+        40,
+        520
+      ],
+      "size": [
+        150,
+        66
+      ]
+    },
+    {
+      "id": "prompts",
+      "type": "database",
+      "label": "SystemPromptStore",
+      "sublabel": "每轮 JSON 文件（0600）",
+      "sources": [
+        {
+          "path": "src/system-prompt.js",
+          "line": 88,
+          "end_line": 141
+        }
+      ],
+      "pos": [
+        700,
+        720
+      ],
+      "size": [
+        170,
+        66
+      ]
+    },
+    {
+      "id": "dsh",
+      "type": "backend",
+      "label": "dsh acp 子进程",
+      "sublabel": "ACP v1 · 隔离临时 cwd",
+      "tag": "DSH 会话账本",
+      "sources": [
+        {
+          "path": "src/agent.js",
+          "line": 404,
+          "end_line": 409
+        },
+        {
+          "path": "src/acp-client.js",
+          "line": 116,
+          "end_line": 121
+        }
+      ],
+      "pos": [
+        1160,
+        320
+      ],
+      "size": [
+        170,
+        70
+      ]
+    },
+    {
+      "id": "tokenPlugin",
+      "type": "backend",
+      "label": "token-stream 插件",
+      "sublabel": "assistant-stream → ACP update",
+      "tag": "--patch",
+      "sources": [
+        {
+          "path": "dsh-plugin/assistant-token-stream.mjs",
+          "line": 46,
+          "end_line": 71
+        },
+        {
+          "path": "dsh-plugin/assistant-token-stream.mjs",
+          "line": 78,
+          "end_line": 106
+        }
+      ],
+      "pos": [
+        1160,
+        520
+      ],
+      "size": [
+        170,
+        70
+      ]
+    },
+    {
+      "id": "promptPlugin",
+      "type": "backend",
+      "label": "system-prompt 插件",
+      "sublabel": "system-prompt/assemble waterfall",
+      "tag": "--patch",
+      "sources": [
+        {
+          "path": "dsh-plugin/system-prompt-injector.mjs",
+          "line": 73,
+          "end_line": 134
+        }
+      ],
+      "pos": [
+        1360,
+        320
+      ],
+      "size": [
+        170,
+        70
+      ]
+    },
+    {
+      "id": "sseBridge",
+      "type": "backend",
+      "label": "SSE → stdio MCP 桥",
+      "sublabel": "legacy SSE target",
+      "sources": [
+        {
+          "path": "dsh-plugin/mcp-sse-bridge.mjs",
+          "line": 1,
+          "end_line": 16
+        },
+        {
+          "path": "dsh-plugin/mcp-sse-bridge.mjs",
+          "line": 69,
+          "end_line": 80
+        }
+      ],
+      "pos": [
+        1360,
+        520
+      ],
+      "size": [
+        170,
+        70
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "AgentArts Runtime App（Node.js）",
+      "wraps": [
+        "app",
+        "agent",
+        "sessions",
+        "run",
+        "acp",
+        "broker",
+        "gateway",
+        "prompts"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "dsh acp 子进程（隔离 cwd）",
+      "wraps": [
+        "dsh",
+        "tokenPlugin",
+        "promptPlugin",
+        "sseBridge"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "invoke",
+      "from": "client",
+      "to": "app",
+      "label": "POST /invocations · SSE",
+      "variant": "emphasis"
+    },
+    {
+      "id": "entrypoint",
+      "from": "app",
+      "to": "agent",
+      "label": "entrypoint(payload)"
+    },
+    {
+      "id": "prepare",
+      "from": "agent",
+      "to": "sessions",
+      "label": "open / resume",
+      "variant": "emphasis"
+    },
+    {
+      "id": "session",
+      "from": "sessions",
+      "to": "acp",
+      "label": "session/new · resume"
+    },
+    {
+      "id": "prompt",
+      "from": "run",
+      "to": "acp",
+      "label": "session/prompt · 权限应答",
+      "variant": "emphasis"
+    },
+    {
+      "id": "stdio",
+      "from": "acp",
+      "to": "dsh",
+      "label": "stdio JSON-RPC 2.0",
+      "variant": "emphasis"
+    },
+    {
+      "id": "stream",
+      "from": "dsh",
+      "to": "tokenPlugin",
+      "label": "agent/assistant-stream"
+    },
+    {
+      "id": "token",
+      "from": "tokenPlugin",
+      "to": "acp",
+      "label": "token session/update"
+    },
+    {
+      "id": "update",
+      "from": "acp",
+      "to": "run",
+      "label": "session/update 通知"
+    },
+    {
+      "id": "events",
+      "from": "run",
+      "to": "app",
+      "label": "SSE 事件"
+    },
+    {
+      "id": "resolve",
+      "from": "agent",
+      "to": "gateway",
+      "label": "解析 gateway target"
+    },
+    {
+      "id": "target",
+      "from": "gateway",
+      "to": "controlPlane",
+      "label": "GatewayClient 读 target",
+      "variant": "dashed"
+    },
+    {
+      "id": "targetDetail",
+      "from": "controlPlane",
+      "to": "gateway",
+      "label": "endpoint · authorizer"
+    },
+    {
+      "id": "mcpCall",
+      "from": "dsh",
+      "to": "gatewayMcp",
+      "label": "MCP 工具调用"
+    },
+    {
+      "id": "bridgeStdio",
+      "from": "dsh",
+      "to": "sseBridge",
+      "label": "stdio MCP"
+    },
+    {
+      "id": "bridgeUpstream",
+      "from": "sseBridge",
+      "to": "gatewayMcp",
+      "label": "SSE 上游"
+    },
+    {
+      "id": "writePrompt",
+      "from": "run",
+      "to": "prompts",
+      "label": "写/删提示词文件"
+    },
+    {
+      "id": "readPrompt",
+      "from": "prompts",
+      "to": "promptPlugin",
+      "label": "读会话 JSON"
+    },
+    {
+      "id": "injectPrompt",
+      "from": "promptPlugin",
+      "to": "dsh",
+      "label": "注入 prompt sections"
+    },
+    {
+      "id": "permission",
+      "from": "run",
+      "to": "broker",
+      "label": "decide(permission)",
+      "variant": "security"
+    },
+    {
+      "id": "approve",
+      "from": "broker",
+      "to": "approval",
+      "label": "POST 审批请求",
+      "variant": "security"
+    },
+    {
+      "id": "decision",
+      "from": "approval",
+      "to": "broker",
+      "label": "决定 JSON"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Token 流式",
+      "items": [
+        "插件把 agent/assistant-stream 的 delta 写成合法 ACP session/update",
+        "适配层抑制重复提交块，结束时补齐后缀或发 text_correction",
+        "插件未挂载时回退提交块，最终文本仍以 DSH 提交为准"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "会话与并发",
+      "items": [
+        "一个 ACP 子进程承载多个会话，按 AgentArts 会话键复用",
+        "内存未命中先 session/resume，失败再 session/new",
+        "同会话串行排队，空闲 TTL 回收，子进程崩溃后自动重启"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "网关 MCP",
+      "items": [
+        "直连 mcpUrl，或经控制面 GatewayClient 解析 target endpoint",
+        "api_key → Authorization: Bearer；IAM 用 workload token 头",
+        "SSE target 由 stdio bridge 挂载；会话创建后 MCP 列表不热插拔"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "安全边界",
+      "items": [
+        "审批回调 URL 来自调用方，托管环境需限制出站（SSRF）",
+        "dsh 子进程从隔离临时目录启动，不读取适配层 .env",
+        "会话持久化与沙箱策略由 DSH 负责，适配层只做协议翻译"
+      ]
+    }
+  ]
+}

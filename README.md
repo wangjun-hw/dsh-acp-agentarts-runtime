@@ -198,7 +198,7 @@ dsh --profile acp --patch <repo>/dsh-plugin/assistant-token-stream.patch.yml
   "requestId": "5c5a91a8-...",
   "runId": "run_...",
   "configOptions": [ ... ACP 配置项完整状态 ... ],
-  "mcpServers": [ { "name": "agentarts-gw", "type": "http", "url": "https://...", "headerNames": ["x-api-key"] } ],
+  "mcpServers": [ { "name": "agentarts-gw", "type": "http", "url": "https://...", "headerNames": ["Authorization"] } ],
   "gateway": { "source": "direct", "endpoint": "https://...", "targetName": null },
   "toolCalls": [ { "toolCallId": "call-1", "title": "...", "status": "completed", "rawInput": {}, "rawOutput": {} } ],
   "permissions": [ { "requestId": "perm_...", "toolCall": {}, "options": [], "decision": "allow", "optionId": "allow-1", "source": "callback" } ],
@@ -409,7 +409,7 @@ token 模式（默认）下，正文和思考会以 `token:true` 的 `text_delta
 - **串行**：ACP 同一会话一次只允许一个 prompt。适配层按会话排队，超过 `queueTimeoutMs` 返回 409 `session_busy`。
 - **并发**：不同会话可并行；进程级并发上限 `DSH_ACP_MAX_RUNS`（默认 32），超过后流式返回 `service_busy` 错误事件，非流式返回 503。
 - **TTL**：空闲超过 `DSH_ACP_SESSION_TTL_MS`（默认 30 分钟）的会话会被 `session/close` 回收；最多 `DSH_ACP_MAX_SESSIONS`（默认 50）个，满时淘汰最久未用的空闲会话。
-- **cwd**：`session/new` 时固定；同键后续请求传不同 cwd 会 409 `session_cwd_mismatch`。默认 cwd = `DSH_AGENT_CWD` → `DSH_ACP_CWD` → 进程 cwd。DSH 的 `workspace-write` 沙箱以 ACP 子进程 cwd 为工作区根，建议让会话 cwd 保持在该根内；`DSH_ACP_ALLOW_CWD_OVERRIDE=0` 可禁止请求覆盖。
+- **cwd**：`session/new` 时固定；同键后续请求传不同 cwd 会 409 `session_cwd_mismatch`。默认 cwd = `DSH_AGENT_CWD` → `DSH_ACP_CWD` → 进程 cwd。DSH 的 `workspace-write` 沙箱以**会话 cwd** 为工作区根；适配层只让 DSH 子进程从隔离临时目录启动（避免它读取项目 `.env`），不影响会话工作目录。`DSH_ACP_ALLOW_CWD_OVERRIDE=0` 可禁止请求覆盖。
 - **进程崩溃**：`dsh acp` 退出后，内存会话全部失效；下一次请求自动重启子进程。已持久化的 DSH 会话可用 `{action:"list"}` 拿到 id，再用 `acpSessionId` 恢复。
 
 ---
@@ -508,7 +508,7 @@ Internal error: turn failed: llm-deepseek: no API key for provider route "deepse
 
 ## 8. 代码结构
 
-MCP 从请求到工具调用的完整链路（含代码索引和失败点）见 [docs/mcp-call-flow.md](docs/mcp-call-flow.md)。
+MCP 从请求到工具调用的完整链路（含代码索引和失败点）见 [docs/mcp-call-flow.md](docs/mcp-call-flow.md)；整体实现总结见 [docs/implementation-summary.md](docs/implementation-summary.md)。
 
 ```
 src/
@@ -634,7 +634,7 @@ run_finished: stopReason=cancelled
 | Token 流 | 默认 `--patch dsh-plugin/assistant-token-stream.patch.yml`；不要设置 `DSH_ACP_ARGS`，否则需自行包含 `--patch` |
 | 模型凭证 | 以环境变量注入 `DEEPSEEK_API_KEY`（不要落 `.credentials.yaml`，避免与平台凭证管理冲突） |
 | `DSH_HOME` | 挂到持久卷（会话 JSONL、投影缓存、存储）；否则重启后无法 `session/resume` |
-| 工作目录 | 固定为会话工作区；`workspace-write` 沙箱根 = ACP 子进程 cwd |
+| 工作目录 | 固定为会话工作区；`workspace-write` 沙箱根 = 会话 cwd（DSH 子进程本身从隔离临时目录启动） |
 | 审批回调 | 审批服务必须能从容器访问；跨 VPC 时固定 `DSH_ACP_APPROVAL_CALLBACK_URL`，避免请求体 URL 出网 |
 | 网关 MCP | 容器需能出站到 `gateway.mcpUrl` 或 target endpoint；控制面解析还需要 AK/SK 与公网/VPC 控制面连通；SSE target 会启动本地 stdio bridge（使用镜像内 `node`） |
 | 健康检查 | `GET /ping`；`eager=1` 时连接前返回 `Initing`，失败返回 `Unhealthy` |
@@ -674,7 +674,7 @@ AgentArts Gateway 把后端 MCP server 注册为 **target**，对 Agent 暴露�
   "name": "agentarts-gateway",
   "type": "http",
   "url": "https://<gateway-or-target-endpoint>/mcp",
-  "headers": [{ "name": "x-api-key", "value": "..." }]
+  "headers": [{ "name": "Authorization", "value": "Bearer <API Key>" }]
 }
 ```
 
@@ -693,7 +693,7 @@ AgentArts Gateway 把后端 MCP server 注册为 **target**，对 Agent 暴露�
 
 ```bash
 export DSH_AGENTARTS_GATEWAY_MCP_URL='https://gateway.example.com/mcp'
-export DSH_AGENTARTS_GATEWAY_API_KEY='...'                  # 放到 x-api-key
+export DSH_AGENTARTS_GATEWAY_API_KEY='...'                  # 默认 Authorization: Bearer
 # 或
 export HUAWEICLOUD_SDK_AK='...'
 export HUAWEICLOUD_SDK_SK='...'

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "588d8ed2-a99c-481a-a9d4-eb96b39c694d",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "C:\\Users\\Administrator\\workspace\\.archify\\architecture-dsh-acp-agentarts-runtime-20261130-095500\\candidate.json",
+  "output": "C:\\Users\\Administrator\\workspace\\.archify\\architecture-dsh-acp-agentarts-runtime-20261130-095500\\dsh-acp-agentarts-runtime.html",
+  "specification": {
+    "sha256": "a5669dcce6db4acb3d12cb175117ce7c365e44ff0a41a652caffb66bebe7ffc1",
+    "bytes": 12736
+  },
+  "artifact": {
+    "sha256": "13abc1d7b34b03fe0b79485e59a3b526e6a5175e3731a67aa614cdee16c64647",
+    "bytes": 980962
+  }
+}
