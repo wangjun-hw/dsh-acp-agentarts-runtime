@@ -58,6 +58,14 @@ server.on('listening', () => {
         : '未配置')
     }`.replace(/(https?:\/\/[^\s]+)/g, (match) => redactUrl(match)),
   );
+  logger.info(
+    `  浏览器工具          ${
+      config.browser?.enabled
+        ? `启用（资源 ${config.browser.browserName ?? '(未配置 DSH_AGENTARTS_BROWSER_NAME)'}，`
+          + `${config.browser.authType ?? 'API_KEY'} 认证）`
+        : '禁用（未设置 DSH_AGENTARTS_BROWSER_NAME 或 DSH_AGENTARTS_BROWSER_ENABLED=false）'
+    }`,
+  );
   logger.info(`  权限模式            ${config.permission.mode}`);
   if (config.permission.mode === 'callback') {
     logger.info(

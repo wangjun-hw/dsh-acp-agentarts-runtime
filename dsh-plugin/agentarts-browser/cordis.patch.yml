@@ -1,0 +1,9 @@
+# Bundle layer for dsh-agentarts-browser.
+#
+# Used when the package is installed as a DSH bundle (Plugins > Add plugin, or
+# `plugin_manager` install_bundle). The relative specifier resolves next to this
+# file, so the same package also works when it is mounted ad hoc by the ACP
+# runtime through dsh-plugin/agentarts-browser.patch.yml.
+- insert:
+    - id: agentarts-browser
+      name: './index.js'

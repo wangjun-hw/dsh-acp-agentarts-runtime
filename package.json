@@ -31,7 +31,7 @@
     "example:token": "node examples/gateway-token.mjs",
     "example:probe": "node examples/gateway-probe.mjs",
     "test": "node --test tests",
-    "test:unit": "node --test tests/acp-client.test.mjs tests/permission-broker.test.mjs tests/protocol.test.mjs tests/config.test.mjs tests/env.test.mjs tests/gateway-mcp.test.mjs tests/mcp-sse-bridge.test.mjs tests/system-prompt.test.mjs tests/token-plugin.test.mjs",
+    "test:unit": "node --test tests/acp-client.test.mjs tests/permission-broker.test.mjs tests/protocol.test.mjs tests/config.test.mjs tests/env.test.mjs tests/gateway-mcp.test.mjs tests/mcp-sse-bridge.test.mjs tests/system-prompt.test.mjs tests/token-plugin.test.mjs tests/agentarts-browser.test.mjs",
     "test:e2e": "node --test tests/runtime-e2e.test.mjs"
   },
   "dependencies": {

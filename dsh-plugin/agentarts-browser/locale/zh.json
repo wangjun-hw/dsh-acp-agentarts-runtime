@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "AgentArts 浏览器",
+    "description": "驱动华为云 AgentArts 浏览器沙箱：打开网页、点击、输入、读取页面信息并截图。",
+    "detail": "docs/DETAIL.md"
+  }
+}

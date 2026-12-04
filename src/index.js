@@ -8,7 +8,7 @@ export { PermissionBroker, normalizePermissionConfig } from './permission-broker
 export { SessionRegistry, samePath } from './sessions.js';
 export { UpdateMapper } from './event-mapper.js';
 export { createAgentArtsServer } from './server.js';
-export { TOKEN_STREAM_PATCH, loadConfigFromEnv, resolveConfig } from './config.js';
+export { BROWSER_PATCH, TOKEN_STREAM_PATCH, loadConfigFromEnv, resolveConfig } from './config.js';
 export {
   GatewayMcpResolver,
   describeMcpServers,

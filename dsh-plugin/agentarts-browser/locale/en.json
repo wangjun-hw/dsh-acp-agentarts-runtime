@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "AgentArts browser",
+    "description": "Drive a Huawei Cloud AgentArts cloud browser sandbox: open pages, click, type, inspect the page and take screenshots.",
+    "detail": "docs/DETAIL.md"
+  }
+}

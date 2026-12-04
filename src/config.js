@@ -17,6 +17,11 @@ export const TOKEN_STREAM_PATCH = fileURLToPath(
   new URL('../dsh-plugin/assistant-token-stream.patch.yml', import.meta.url),
 );
 
+/** Patch that mounts the AgentArts browser tools into the ACP profile. */
+export const BROWSER_PATCH = fileURLToPath(
+  new URL('../dsh-plugin/agentarts-browser.patch.yml', import.meta.url),
+);
+
 /**
  * @param {unknown} value
  * @param {boolean} fallback
@@ -124,6 +129,29 @@ export function loadConfigFromEnv(env = process.env) {
           : parseBoolean(env.DSH_AGENTARTS_GATEWAY_USE_AUTHORIZER_KEY, true),
       cacheTtlMs: parseInteger(env.DSH_AGENTARTS_GATEWAY_CACHE_TTL_MS, 300_000),
     },
+    browser: {
+      // `undefined` means "decide from browserName": a configured resource
+      // implies the feature is wanted.
+      enabled:
+        env.DSH_AGENTARTS_BROWSER_ENABLED === undefined
+          ? undefined
+          : parseBoolean(env.DSH_AGENTARTS_BROWSER_ENABLED, false),
+      browserName: env.DSH_AGENTARTS_BROWSER_NAME || undefined,
+      sessionName: env.DSH_AGENTARTS_BROWSER_SESSION_NAME || undefined,
+      region: env.DSH_AGENTARTS_BROWSER_REGION || undefined,
+      dataEndpoint: env.DSH_AGENTARTS_BROWSER_DATA_ENDPOINT || undefined,
+      authType: env.DSH_AGENTARTS_BROWSER_AUTH_TYPE || undefined,
+      apiKey: env.DSH_AGENTARTS_BROWSER_API_KEY || undefined,
+      sessionTimeout:
+        env.DSH_AGENTARTS_BROWSER_SESSION_TIMEOUT === undefined
+          ? undefined
+          : parseInteger(env.DSH_AGENTARTS_BROWSER_SESSION_TIMEOUT, 900),
+      idleTtlMs:
+        env.DSH_AGENTARTS_BROWSER_IDLE_TTL_MS === undefined
+          ? undefined
+          : parseInteger(env.DSH_AGENTARTS_BROWSER_IDLE_TTL_MS, 900_000),
+      sdkPath: env.AGENTARTS_SDK_PATH || undefined,
+    },
     sessionTtlMs: parseInteger(env.DSH_ACP_SESSION_TTL_MS, 30 * 60 * 1000),
     maxSessions: parseInteger(env.DSH_ACP_MAX_SESSIONS, 50),
     queueTimeoutMs: parseInteger(env.DSH_ACP_QUEUE_TIMEOUT_MS, 60_000),
@@ -175,19 +203,27 @@ export function resolveConfig(options = {}, env = process.env) {
     acp.verbose = options.verboseProtocol;
   }
 
-  // Token streaming and per-session system prompts are delivered by tiny DSH
-  // plugins mounted through per-launch patch overlays. They are only possible
-  // while we control the launch arguments and the stock `dsh` command is used.
+  // Token streaming, per-session system prompts and the AgentArts browser tools
+  // are delivered by DSH plugins mounted through per-launch patch overlays. They
+  // are only possible while we control the launch arguments and the stock `dsh`
+  // command is used.
   const requestedTokenStream = options.tokenStream ?? envConfig.tokenStream;
+  const browserOptions = { ...envConfig.browser, ...(options.browser ?? {}) };
+  const requestedBrowser =
+    options.browserEnabled ??
+    browserOptions.enabled ??
+    (typeof browserOptions.browserName === 'string' && browserOptions.browserName !== '');
   const argsProvided = acp.args !== undefined;
   const canInjectPatches = !argsProvided && acp.command === undefined;
   const tokenPatchInjected = canInjectPatches && requestedTokenStream;
+  const browserPatchInjected = canInjectPatches && requestedBrowser;
   if (!argsProvided) {
     acp.args = canInjectPatches
       ? [
           '--profile',
           'acp',
           ...(requestedTokenStream ? ['--patch', TOKEN_STREAM_PATCH] : []),
+          ...(requestedBrowser ? ['--patch', BROWSER_PATCH] : []),
           '--patch',
           SYSTEM_PROMPT_PATCH,
         ]
@@ -198,7 +234,18 @@ export function resolveConfig(options = {}, env = process.env) {
     : acp.args.some((arg) => String(arg) === TOKEN_STREAM_PATCH) ||
       acp.args.some((arg) => String(arg).endsWith('assistant-token-stream.patch.yml'));
   const tokenStream = requestedTokenStream && (tokenPatchInjected || tokenPatchMounted);
-  acp.env = { ...(acp.env ?? {}), DSH_ACP_TOKEN_STREAM: tokenStream ? '1' : '0' };
+  const browserPatchMounted = !argsProvided
+    ? browserPatchInjected
+    : acp.args.some((arg) => String(arg) === BROWSER_PATCH) ||
+      acp.args.some((arg) => String(arg).endsWith('agentarts-browser.patch.yml'));
+  const browserEnabled = requestedBrowser && (browserPatchInjected || browserPatchMounted);
+  acp.env = {
+    ...(acp.env ?? {}),
+    DSH_ACP_TOKEN_STREAM: tokenStream ? '1' : '0',
+    // Only assert the flag when the browser is on: a profile-installed bundle is
+    // inert only if the deployment explicitly disabled it.
+    ...(browserEnabled ? { DSH_AGENTARTS_BROWSER_ENABLED: '1' } : {}),
+  };
 
   const permission = {
     ...envConfig.permission,
@@ -241,6 +288,11 @@ export function resolveConfig(options = {}, env = process.env) {
     promptTimeoutMs: options.promptTimeoutMs ?? envConfig.promptTimeoutMs,
     defaultStream: options.defaultStream ?? envConfig.defaultStream,
     tokenStream,
+    browser: {
+      ...browserOptions,
+      enabled: browserEnabled,
+      patch: BROWSER_PATCH,
+    },
     maxRuns: options.maxRuns ?? envConfig.maxRuns,
     includeRaw: options.includeRaw ?? envConfig.includeRaw,
     allowCwdOverride: options.allowCwdOverride ?? envConfig.allowCwdOverride,

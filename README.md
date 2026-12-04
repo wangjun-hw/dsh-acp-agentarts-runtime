@@ -6,6 +6,7 @@
 - **用户权限审批回调**：`session/request_permission` 反向请求可以转发到用户自己的 HTTP 审批服务（也可以在进程内用函数处理，或按策略自动放行/拒绝）；
 - **会话复用与恢复**：一个 `dsh acp` 子进程承载多个 ACP 会话，按 AgentArts `Session-Id` 复用；冷启动可用 `session/resume` 接回 DSH 持久化会话；
 - **会话级系统提示词**：`systemPrompt` / `DSH_SYSTEM_PROMPT` 由 DSH 插件在 `system-prompt/assemble` 中注入，支持增量添加与直接替换（不是 MCP、不拼用户消息）；
+- **浏览器工具（可选）**：`dsh-plugin/agentarts-browser` 把 AgentArts Browser 沙箱接成 `agentarts_browser` / `agentarts_browser_admin` 两个工具，同样用 `--patch` 注入，一个会话一个云端 Chromium，截图以图片形式回到模型；
 - **DSH 零改动**：不修改 DSH 源码或 profile；启动时通过 `--patch` 挂载一个只写 ACP 帧的 token 转发插件，token 流不可用时自动回退到 ACP 提交块。
 
 ```
@@ -478,6 +479,10 @@ token 模式（默认）下，正文和思考会以 `token:true` 的 `text_delta
 
 `DSH_AGENTARTS_GATEWAY_*` 系列（endpoint、gateway/target、headers、api key、缓存）见 §12.2。
 
+### 6.6 AgentArts 浏览器
+
+`DSH_AGENTARTS_BROWSER_*` 系列（资源名、认证方式、数据面 key、闲置回收、截图上限）见 §14.2。
+
 ---
 
 ## 7. 错误码
@@ -531,7 +536,21 @@ dsh-plugin/
 ├── assistant-token-stream.patch.yml  --patch 挂载文件
 ├── mcp-sse-bridge.mjs                legacy SSE MCP → stdio MCP 透明桥
 ├── system-prompt-injector.mjs        DSH 插件：按会话文件注册 systemPrompt.section
-└── system-prompt.patch.yml           --patch 挂载文件
+├── system-prompt.patch.yml           --patch 挂载文件
+├── agentarts-browser.patch.yml       --patch 挂载文件（浏览器工具）
+└── agentarts-browser/                AgentArts 浏览器工具 bundle
+    ├── index.js                      DSH 插件入口：注册两个工具、闲置回收、卸载即停
+    ├── package.json                  bundle 清单（dsh.bundle.patch + locale/icon）
+    ├── cordis.patch.yml              bundle 安装时使用的插件行
+    ├── lib/config.js                 设置解析（loader config > 环境变量 > 默认）
+    ├── lib/sdk.js                    按需解析 @huaweicloud/agentarts-sdk（Browser 类）
+    ├── lib/session-manager.js        每会话一个云端浏览器：懒启动、串行、端点发现、闲置回收
+    ├── lib/tools.js                  两个工具的 schema / 校验 / 动作分派 / 截图落图
+    ├── lib/format.js                 有界文本投影、截图 base64 识别、二进制脱敏
+    ├── locale/{en,zh}.json           插件页标题与描述
+    ├── docs/DETAIL.md                插件页详情文档
+    ├── icon.svg
+    └── README.md                     浏览器工具完整说明
 examples/
 ├── stream-client.mjs    SSE 客户端 + 内置审批服务（--allow/--reject/--ask）
 ├── invoke-json.mjs      非流式调用
@@ -549,7 +568,8 @@ tests/
 ├── protocol.test.mjs
 ├── runtime-e2e.test.mjs
 ├── system-prompt.test.mjs
-└── token-plugin.test.mjs
+├── token-plugin.test.mjs
+└── agentarts-browser.test.mjs        浏览器工具：注册、会话、截图、凭据、配置、patch 注入
 ```
 
 关键设计取舍：
@@ -567,8 +587,10 @@ tests/
 
 ```bash
 npm test
-# 74 项：ACP 客户端 5 + 权限 9 + 协议 2 + 配置 5 + .env 3 + token 插件 3 + 网关 16 + SSE bridge 1 + 系统提示词 3 + 端到端 27
+# 103 项：ACP 客户端 5 + 权限 9 + 协议 2 + 配置 5 + .env 3 + token 插件 3 + 网关 16 + SSE bridge 1 + 系统提示词 3 + 浏览器 29 + 端到端 27
 ```
+
+浏览器工具的用例全部使用假 SDK，不联网、不消耗模型额度：工具注册与输出 schema、懒启动/复用/按会话隔离、切换资源、过期会话重试边界、截图四条回退路径（附件 / 文件 / 超限 / 只有链接 / 纯文本模型）、页面与标签投影、参数校验、凭据缺失提示、控制面 `confirm` 保护、SDK 解析（含真实构建产物）、设置优先级、闲置回收与卸载、适配层 `--patch` 注入判定。
 
 端到端测试用 `tests/fixtures/fake-acp-agent.mjs` 替代 `dsh acp`，覆盖：
 
@@ -894,8 +916,100 @@ export DSH_SYSTEM_PROMPT_MODE='append'
 
 ---
 
-## 14. 与其它示例的关系
+## 14. 集成 AgentArts 浏览器（browser sandbox）
+
+AgentArts 的 Browser 沙箱在 SDK 里是 `@huaweicloud/agentarts-sdk/sdk/tools/browser` 的 `Browser` 客户端（控制面：资源与 profile；数据面：会话与 `invoke` 动作）。本项目把它接成**两个 DSH 工具**，通过 `--patch` 挂进 `acp` profile，因此不需要改 DSH、不需要 MCP、也不需要额外进程。
+
+```
+AgentArts 客户端 ── POST /invocations ──► DshAcpAgent ── dsh acp 子进程
+                                                            │ agentarts-browser 插件（--patch 注入）
+                                                            ├─ agentarts_browser        → Browser.invoke / startSession / getSession …
+                                                            └─ agentarts_browser_admin  → listBrowsers / createBrowser / profiles …
+                                                                         │ HTTPS（AK/SK 签名 + 数据面凭据）
+                                                                         ▼
+                                                            AgentArts 浏览器沙箱（云端 Chromium）
+```
+
+### 14.1 工具与动作
+
+`agentarts_browser` 的动作与 `Browser` 方法一一对应：`start`/`stop`/`status`（会话）、`navigate`、`click`、`move`、`drag`、`scroll`、`key`、`type`、`shortcut`、`back`/`forward`/`refresh`、`page`、`screenshot`、`wait`、`tabs`/`switch_tab`/`close_tab`/`new_tab`、`take_control`/`release_control`、`save_profile`。`agentarts_browser_admin` 负责 `list`/`get`/`create`/`delete` 资源与 `profiles`/`get_profile`/`create_profile`/`delete_profile`（删除必须 `confirm=true`）。
+
+行为要点：
+
+- **一会话一浏览器**：以 DSH Agent 的 session id 为键，会话内 cookie/标签/历史连续，多个 ACP 会话互不共享；
+- **懒启动与复用**：第一个动作自动建会话；`stop` 或闲置 `idleTtlMs`（默认 15 分钟）后释放；云端会话过期时导航/读页/截图类动作自动重开一次，点击/输入类会提示先 `start`；
+- **串行**：同一会话的动作排队执行，点击不会与导航交错；
+- **截图**：默认以 DSH 图片附件返回（模型能直接看），无附件服务或模型不接受图片时改写 `<cwd>/.agentarts-browser/` 并给出路径；
+- **凭据失败可诊断**：数据面返回 `Authentication failed!` 时，错误里会补上当前认证方式、该资源的 `api_key_name` 以及该改哪个环境变量。
+
+### 14.2 配置项
+
+| 环境变量 | 默认 | 说明 |
+|---|---|---|
+| `DSH_AGENTARTS_BROWSER_ENABLED` | 有资源名即开 | `false` 彻底关闭；启用时适配层追加 `--patch` |
+| `DSH_AGENTARTS_BROWSER_NAME` | — | 浏览器资源名（`agentarts_browser_admin action=list` 查） |
+| `DSH_AGENTARTS_BROWSER_SESSION_NAME` | `dsh-<sessionId>` | 会话名，`[A-Za-z0-9_-]{1,128}` |
+| `DSH_AGENTARTS_BROWSER_AUTH_TYPE` | `API_KEY` | `API_KEY`（Bearer）或 `IAM`（AK/SK 签数据面） |
+| `DSH_AGENTARTS_BROWSER_API_KEY` | — | 数据面 key，必须是资源 `api_key_name` 背后的 key；回退 `HUAWEICLOUD_SDK_BROWSER_API_KEY` |
+| `DSH_AGENTARTS_BROWSER_DATA_ENDPOINT` | 自动发现 | 数据面入口；默认取控制面返回的 `access_endpoint` |
+| `DSH_AGENTARTS_BROWSER_REGION` | `HUAWEICLOUD_SDK_REGION` | region |
+| `DSH_AGENTARTS_BROWSER_SESSION_TIMEOUT` | `900` | 会话超时秒数 |
+| `DSH_AGENTARTS_BROWSER_IDLE_TTL_MS` | `900000` | 闲置回收阈值 |
+| `DSH_AGENTARTS_BROWSER_ALLOWED_DOMAINS` / `BLOCKED_DOMAINS` | — | 域名白/黑名单（互斥，逗号分隔） |
+| `DSH_AGENTARTS_BROWSER_VERIFY_SSL` | `true` | `false` 或 CA bundle 路径 |
+| `DSH_AGENTARTS_BROWSER_SCREENSHOT_DIR` | `<cwd>/.agentarts-browser` | 截图落盘目录 |
+| `DSH_AGENTARTS_BROWSER_MAX_SCREENSHOT_BYTES` | `4194304` | 单张截图上限 |
+| `DSH_AGENTARTS_BROWSER_MAX_TEXT_BYTES` | `16000` | 工具文本输出上限 |
+| `DSH_AGENTARTS_BROWSER_DEBUG` | `false` | 插件调试日志（stderr） |
+| `AGENTARTS_SDK_PATH` | — | 指向已构建的 `@huaweicloud/agentarts-sdk` 包目录 |
+
+控制面始终用 AK/SK 签名；数据面按 `AUTH_TYPE` 用 Bearer 或 IAM。数据面入口通常无需配置：插件在第一次建会话时用 `listBrowsers` 找到资源并取 `access_endpoint`（形如 `defaultgw-xxxx.<region>.huaweicloud-agentarts.com`）。
+
+### 14.3 落地形态：既是 `--patch` 插件，也是 bundle
+
+`dsh-plugin/agentarts-browser/` 是一个完整的 DSH bundle（`package.json` + `cordis.patch.yml` + `index.js` + locale/icon/docs），两种挂载方式共用同一份实现：
+
+```bash
+# 方式 A：本仓库默认，适配层注入（不改 profile）
+#   src/config.js 在启用时追加： dsh --profile acp --patch .../agentarts-browser.patch.yml ...
+
+# 方式 B：装进任意 profile（插件页「添加插件」选择该目录，或）
+dsh plugin --profile acp add C:\path\to\dsh-acp-agentarts-runtime\dsh-plugin\agentarts-browser
+```
+
+插件不 import 任何 DSH 包，SDK 按需解析（`@huaweicloud/agentarts-sdk/sdk/tools/browser` → 包根 → 工作目录 → `AGENTARTS_SDK_PATH`），因此 SDK 未构建时是**可恢复的工具错误**而不是插件加载失败：
+
+```bash
+cd agentarts-sdk-js && pnpm --filter @huaweicloud/agentarts-sdk build
+```
+
+> 两种方式二选一：如果已经把 bundle 装进 `acp` profile，就不要再让适配层注入同一个 patch（两个插件行 id 相同，工具名也会冲突）。
+
+### 14.4 已验证与限制
+
+- **单元测试**：`tests/agentarts-browser.test.mjs` 29 项（假 SDK，不联网、不耗额度）覆盖注册与 schema、懒启动/复用/按会话隔离、切资源、过期会话重试边界、截图五条回退路径、页面/标签投影、服务端 `is_error` 转工具失败、重定向落地 URL、参数校验、凭据与资源名缺失提示、控制面 `confirm` 保护、SDK 解析、设置优先级、闲置回收、`--patch` 注入判定。
+- **真实数据面（全链路已跑通）**：资源 `browser-wj-01` + `API_KEY` 认证下，建会话 → `navigate` → `get_page_info` → `screenshot` → `list_tabs` → `mouse_click` → `stop` 全部成功。工具最终给模型的内容形如：
+
+  ```
+  Navigated to https://example.com. The page landed on https://example.com/.
+  Title: Example Domain
+  URL: https://example.com/
+  Screenshot of the current viewport (image/jpeg, 1280x1024 px). Coordinates for action=click are CSS pixels of this image.   [text + image 块]
+  1 open tab:
+  - 5D1A984FD0D9B54B4B3C595B3320C1DE Example Domain — https://example.com/
+  ```
+
+- **服务返回的封装**（实测，已按此解析）：`{ result: { content: {"0": {...}}, is_error, structured_content } }`；`content[0]` 是文本块或 `{type:"image", data:"<base64>", mime_type}`，`structured_content` 带 `current_url` / `page_title` / `tabs` / `action_id` / `execution_time`。失败动作仍是 HTTP 200，只是 `is_error: true`，插件会把 `content` 里的原因（如 `CDP error: ... No target with given id found`）转成工具失败，避免把失败的点击当成功。
+- **凭据失败可诊断**：数据面拒凭据时补上当前认证方式、资源 `api_key_name` 与该改的环境变量。
+- **未暴露**：automation / live-view 的 WebSocket 地址与签名头（自带凭据，属 UI 关注点）；人工接管用 `take_control` 后在 AgentArts 控制台观看。
+- **标签高亮依赖服务端**：`list_tabs` 的 `active` 字段当前恒为 `false`，所以列表里通常看不到 `*` 标记；判断当前页请用 `page`。
+
+> DSH 0.2.2-rc.5 的工具输出 schema 不接受属性级 `required: true`（只接受对象级 `required: [...]`）；插件按后者声明，已在 `dsh acp` 实测加载成功。
+
+---
+
+## 15. 与其它示例的关系
 
 - `dsh-acp-demo/`：零依赖 ACP 客户端示例，说明 `dsh acp` 的协议细节（本项目 ACP 客户端与其同源，但增加了超时、反向请求路由与进程恢复）。
-- `agentarts-sdk-js/`：Runtime SDK 的来源（`AgentArtsRuntimeApp`、SSE、`/ping`、`AsyncLocalStorage` 上下文）。
+- `agentarts-sdk-js/`：Runtime SDK 的来源（`AgentArtsRuntimeApp`、SSE、`/ping`、`AsyncLocalStorage` 上下文）；浏览器工具用的 `Browser` 客户端也来自这里。
 - `agentarts-adapter-js/`：另一个空的适配器脚手架；本项目不依赖它，直接以 ACP 进程外方式包装，通过启动 patch 注入 token 插件，不修改 DSH 安装。

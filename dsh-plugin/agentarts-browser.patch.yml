@@ -1,0 +1,12 @@
+# AgentArts browser tools for dsh-acp-agentarts-runtime.
+#
+# Loaded with `dsh --profile acp --patch <this file>`. The relative specifier
+# resolves next to this patch file, so no package install is needed; the plugin
+# reads its settings from the inherited DSH_AGENTARTS_BROWSER_* environment.
+#
+# The adapter only adds --patch when the browser feature is enabled; installing
+# this package as a bundle (dsh-plugin/agentarts-browser/) is the profile-wide
+# alternative and needs no launch arguments.
+- insert:
+    - id: agentarts-browser
+      name: './agentarts-browser/index.js'
